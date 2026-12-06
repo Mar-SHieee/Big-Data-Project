@@ -1,0 +1,279 @@
+name: bda-local-cluster
+
+networks:
+  bda-net:
+    driver: bridge
+
+volumes:
+  namenode-data:
+  datanode1-data:
+  datanode2-data:
+
+services:
+  namenode:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: namenode
+    hostname: namenode
+    command: ["namenode"]
+    ports:
+      - "9870:9870"
+      - "8020:8020"
+    volumes:
+      - namenode-data:/hadoop/dfs/name
+      - ./data:/workspace/data
+      - ./src:/workspace/src
+      - ./notebooks:/workspace/notebooks
+      - ./logs:/workspace/logs
+      - ./docker/config/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./docker/config/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./docker/config/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+      - ./docker/config/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ./docker/config/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+    networks:
+      - bda-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9870/ > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  datanode1:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: datanode1
+    hostname: datanode1
+    command: ["datanode"]
+    depends_on:
+      namenode:
+        condition: service_healthy
+    volumes:
+      - datanode1-data:/hadoop/dfs/data
+      - ./data:/workspace/data
+      - ./src:/workspace/src
+      - ./notebooks:/workspace/notebooks
+      - ./logs:/workspace/logs
+      - ./docker/config/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./docker/config/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./docker/config/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+      - ./docker/config/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ./docker/config/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+    networks:
+      - bda-net
+
+  datanode2:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: datanode2
+    hostname: datanode2
+    command: ["datanode"]
+    depends_on:
+      namenode:
+        condition: service_healthy
+    volumes:
+      - datanode2-data:/hadoop/dfs/data
+      - ./data:/workspace/data
+      - ./src:/workspace/src
+      - ./notebooks:/workspace/notebooks
+      - ./logs:/workspace/logs
+      - ./docker/config/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./docker/config/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./docker/config/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+      - ./docker/config/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ./docker/config/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+    networks:
+      - bda-net
+
+  resourcemanager:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: resourcemanager
+    hostname: resourcemanager
+    command: ["resourcemanager"]
+    depends_on:
+      namenode:
+        condition: service_healthy
+    ports:
+      - "8088:8088"
+    volumes:
+      - ./data:/workspace/data
+      - ./src:/workspace/src
+      - ./notebooks:/workspace/notebooks
+      - ./logs:/workspace/logs
+      - ./docker/config/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./docker/config/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./docker/config/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+      - ./docker/config/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ./docker/config/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+    networks:
+      - bda-net
+
+  nodemanager1:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: nodemanager1
+    hostname: nodemanager1
+    command: ["nodemanager"]
+    depends_on:
+      - resourcemanager
+      - datanode1
+    mem_limit: 2500m
+    volumes:
+      - ./data:/workspace/data
+      - ./src:/workspace/src
+      - ./notebooks:/workspace/notebooks
+      - ./logs:/workspace/logs
+      - ./docker/config/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./docker/config/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./docker/config/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+      - ./docker/config/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ./docker/config/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+    networks:
+      - bda-net
+
+  nodemanager2:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: nodemanager2
+    hostname: nodemanager2
+    command: ["nodemanager"]
+    depends_on:
+      - resourcemanager
+      - datanode2
+    mem_limit: 2500m
+    volumes:
+      - ./data:/workspace/data
+      - ./src:/workspace/src
+      - ./notebooks:/workspace/notebooks
+      - ./logs:/workspace/logs
+      - ./docker/config/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./docker/config/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./docker/config/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+      - ./docker/config/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ./docker/config/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+    networks:
+      - bda-net
+
+  spark-master:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: spark-master
+    hostname: spark-master
+    command: ["spark-master"]
+    depends_on:
+      namenode:
+        condition: service_healthy
+    environment:
+      - SPARK_MASTER_HOST=spark-master
+      - SPARK_MASTER_PORT=7077
+      - SPARK_MASTER_WEBUI_PORT=8080
+    ports:
+      - "7077:7077"
+      - "8080:8080"
+    volumes:
+      - ./data:/workspace/data
+      - ./src:/workspace/src
+      - ./notebooks:/workspace/notebooks
+      - ./logs:/workspace/logs
+      - ./docker/config/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./docker/config/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./docker/config/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+      - ./docker/config/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ./docker/config/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+    networks:
+      - bda-net
+
+  spark-worker-1:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: spark-worker-1
+    hostname: spark-worker-1
+    command: ["spark-worker"]
+    depends_on:
+      - spark-master
+    environment:
+      - SPARK_WORKER_CORES=2
+      - SPARK_WORKER_MEMORY=2g
+    ports:
+      - "8081:8081"
+    mem_limit: 2500m
+    volumes:
+      - ./data:/workspace/data
+      - ./src:/workspace/src
+      - ./notebooks:/workspace/notebooks
+      - ./logs:/workspace/logs
+      - ./docker/config/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./docker/config/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./docker/config/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+      - ./docker/config/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ./docker/config/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+    networks:
+      - bda-net
+
+  spark-worker-2:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: spark-worker-2
+    hostname: spark-worker-2
+    command: ["spark-worker"]
+    depends_on:
+      - spark-master
+    environment:
+      - SPARK_WORKER_CORES=2
+      - SPARK_WORKER_MEMORY=2g
+    ports:
+      - "8082:8081"
+    mem_limit: 2500m
+    volumes:
+      - ./data:/workspace/data
+      - ./src:/workspace/src
+      - ./notebooks:/workspace/notebooks
+      - ./logs:/workspace/logs
+      - ./docker/config/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./docker/config/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./docker/config/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+      - ./docker/config/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ./docker/config/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+    networks:
+      - bda-net
+
+  client:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: client
+    hostname: client
+    command: ["client"]
+    depends_on:
+      - namenode
+      - datanode1
+      - datanode2
+      - resourcemanager
+      - spark-master
+      - spark-worker-1
+      - spark-worker-2
+    environment:
+      - SPARK_LOCAL_IP=client
+    ports:
+      - "8888:8888"
+    volumes:
+      - ./data:/workspace/data
+      - ./src:/workspace/src
+      - ./notebooks:/workspace/notebooks
+      - ./logs:/workspace/logs
+      - ./docker/config/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./docker/config/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./docker/config/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+      - ./docker/config/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ./docker/config/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+    networks:
+      - bda-net
